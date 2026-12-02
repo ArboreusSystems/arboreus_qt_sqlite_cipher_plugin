@@ -7,4 +7,4 @@ target_link_libraries(demo PRIVATE
     Qt6::Sql
 )
 
-ASqliteCipherUsePlugin(demo)
+fASqliteCipherUsePlugin(demo)

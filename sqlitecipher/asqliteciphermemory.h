@@ -18,14 +18,40 @@
 
 // Precompiled includes
 
+// Supported platforms
+#if !defined(__APPLE__) && !defined(__ANDROID__)
+#error "SQLITECIPHER protected memory supports iOS, macOS and Android only."
+#endif
+
 // System includes
 #include <cstddef>
+#include <cstdint>
 #include <climits>
 #include <cstring>
 #include <mutex>
+#include <pthread.h>
 #include <sys/mman.h>
 #include <sys/resource.h>
 #include <unistd.h>
+
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#include <mach/vm_inherit.h>
+#endif
+
+#if defined(__ANDROID__)
+// Linux madvise() advice values, for NDK headers older than the kernel
+// features (MADV_WIPEONFORK needs Linux 4.14; older kernels reject it).
+#ifndef MADV_DONTFORK
+#define MADV_DONTFORK 10
+#endif
+#ifndef MADV_DONTDUMP
+#define MADV_DONTDUMP 16
+#endif
+#ifndef MADV_WIPEONFORK
+#define MADV_WIPEONFORK 18
+#endif
+#endif
 
 // Qt includes
 #include <QtCore/qlogging.h>

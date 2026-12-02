@@ -13,6 +13,23 @@
  *
  * Every block starts with a header that leads back to its slab or, for a big
  * block, holds its size.
+ *
+ * Platforms: iOS, macOS and Android only.
+ *
+ * Protections per region
+ * ----------------------
+ *   anti-swap   mlock()                                    all platforms
+ *   anti-dump   madvise(MADV_DONTDUMP)                     Android
+ *               RLIMIT_CORE = 0 for the whole process      iOS, macOS
+ *   anti-fork   madvise(MADV_WIPEONFORK), else             Android
+ *               madvise(MADV_DONTFORK) on kernels < 4.14
+ *               minherit(VM_INHERIT_NONE)                  macOS
+ *               (iOS apps cannot fork)
+ *
+ * After a fork() the child does not see the parent's protected memory, and
+ * mlock() is not inherited either, so a fork handler resets the allocator's
+ * bookkeeping in the child. Blocks the parent handed out must not be used or
+ * released in the child (SQLite forbids carrying connections over fork()).
  */
 
 // Class header
@@ -20,7 +37,6 @@
 
 //Namespaces
 namespace ASqliteCipherSecureMemory {
-namespace {
 
 // Global variables
 ASlab* gSlabsWithRoom[gClassCount];
@@ -37,7 +53,38 @@ std::size_t gDumpableBytes = 0;
 /*!
 	\fn
 
-	Doc.
+	fork() handlers. The mutex is held across fork() so the child gets the
+	bookkeeping in a consistent state. In the child the protected regions are
+	wiped or absent and nothing is locked any more, so the bookkeeping starts
+	over; the wiped regions the child still maps are left alone.
+*/
+
+void fForkPrepare(void) {
+
+	gMutex.lock();
+}
+
+void fForkParent(void) {
+
+	gMutex.unlock();
+}
+
+void fForkChild(void) {
+
+	for (ASlab*& oHead : gSlabsWithRoom) oHead = nullptr;
+	gLockedBytes = 0;
+	gUnlockedBytes = 0;
+	gDumpableBytes = 0;
+	gMutex.unlock();
+}
+
+
+// -----------
+/*!
+	\fn
+
+	One-time setup: page size, process-wide core dump switch (Apple) and the
+	fork() handlers.
 */
 
 void fSetup(void) {
@@ -47,10 +94,21 @@ void fSetup(void) {
 
 #if defined(__APPLE__)
 	// Apple systems cannot exclude single memory regions from a core dump,
-	// so core dumps of the process are switched off as a whole.
+	// so core dumps of the process are switched off as a whole. The hard
+	// limit goes to 0 too, so the process cannot switch them on again.
 	struct rlimit oNoCore = {0,0};
-	setrlimit(RLIMIT_CORE,&oNoCore);
+	if (setrlimit(RLIMIT_CORE,&oNoCore) != 0) {
+		struct rlimit oCore;
+		if (getrlimit(RLIMIT_CORE,&oCore) != 0 || oCore.rlim_cur != 0) {
+			qWarning(
+				"SQLITECIPHER: could not switch core dumps off (setrlimit(RLIMIT_CORE) failed); "
+				"protected memory can end up in a core dump."
+			);
+		}
+	}
 #endif
+
+	pthread_atfork(fForkPrepare,fForkParent,fForkChild);
 }
 
 
@@ -121,15 +179,23 @@ char* fMapRegion(std::size_t inSize, bool* inLocked, bool* inDumpable) {
 		}
 	}
 
-	// Anti-dump.
+	// Anti-dump and anti-fork.
 	bool isDumpable = true;
-#if defined(MADV_DONTDUMP)
-	// Android
+#if defined(__ANDROID__)
 	isDumpable = madvise(oRegion,inSize,MADV_DONTDUMP) != 0;
+	// A forked child gets zero pages here instead of a copy (Linux 4.14+);
+	// on older kernels the region is left out of the child altogether.
+	if (madvise(oRegion,inSize,MADV_WIPEONFORK) != 0) {
+		madvise(oRegion,inSize,MADV_DONTFORK);
+	}
 #elif defined(__APPLE__)
-	// macOS, iOS: core dumps are switched off for the process, see setup()
+	// Core dumps are switched off for the process, see fSetup().
 	struct rlimit oCore;
 	isDumpable = !(getrlimit(RLIMIT_CORE,&oCore) == 0 && oCore.rlim_cur == 0);
+#if TARGET_OS_OSX
+	// A forked child does not get this region.
+	minherit(oRegion,inSize,VM_INHERIT_NONE);
+#endif
 #endif
 
 	*inLocked = isLocked;
@@ -163,7 +229,7 @@ void fCountRegion(std::size_t inSize, bool inLocked, bool inDumpable, bool inAdd
 /*!
 	\fn
 
-	The "has room" list of a size class.
+	Unlocks a region, takes it off the counters and gives it back.
 */
 
 void fUnmapRegion(void* region, std::size_t size, bool locked, bool dumpable) {
@@ -365,17 +431,38 @@ AHeader* fHeaderOf(void* inPointer) {
 
 void fReleaseLocked(void* inPointer) {
 
+	// Every block this allocator hands out is aligned: reject anything else
+	// before reading the header in front of it.
+	const std::uintptr_t oAddress = reinterpret_cast<std::uintptr_t>(inPointer);
+	if (oAddress % gAlignment != 0 || oAddress < gHeaderSize) return;
+	const std::uintptr_t oHeaderAddress = oAddress - gHeaderSize;
+
 	AHeader* oHeader = fHeaderOf(inPointer);
 	if (oHeader->Magic != gMagic) return;
+
 	if (oHeader->SizeClass == gLargeBlock) {
+		// A large block starts its own region, so its header is page aligned,
+		// and the region size follows from the usable size.
+		if (oHeaderAddress % gPageSize != 0) return;
+		if (oHeader->Usable <= gMaxSmallUsable || oHeader->Usable > std::size_t(INT_MAX)) return;
 		const ALargeTrailer oTrailer = *fLargeTrailer(oHeader);
+		if (oTrailer.RegionSize != fRoundUp(gHeaderSize + oHeader->Usable + sizeof(ALargeTrailer),gPageSize)) return;
 		fMemoryZeroing(oHeader,oTrailer.RegionSize);
 		fUnmapRegion(oHeader,oTrailer.RegionSize,oTrailer.Locked,oTrailer.Dumpable);
 		return;
 	}
 	if (oHeader->SizeClass >= std::uint32_t(gClassCount)) return;
 
+	// A small block must sit on a block boundary of a carved part of its slab.
 	ASlab* oSlab = oHeader->Slab;
+	const std::uintptr_t oSlabAddress = reinterpret_cast<std::uintptr_t>(oSlab);
+	if (!oSlab || oSlabAddress % gPageSize != 0) return;
+	if (oSlab->SizeClass != oHeader->SizeClass || oSlab->InUse == 0) return;
+	const std::uintptr_t oFirstBlock = oSlabAddress + gSlabHeaderSize;
+	if (oHeaderAddress < oFirstBlock) return;
+	const std::size_t oBlockSize = gHeaderSize + fClassSize(oHeader->SizeClass);
+	const std::size_t oOffset = std::size_t(oHeaderAddress - oFirstBlock);
+	if (oOffset % oBlockSize != 0 || oOffset / oBlockSize >= oSlab->Carved) return;
 	fMemoryZeroing(inPointer,fClassSize(oHeader->SizeClass));
 	oHeader->Magic = gFreedMagic;
 
@@ -423,8 +510,6 @@ std::size_t fRoundedSize(std::size_t inSize) {
 	return fClassSize(std::uint32_t(fClassFor(inSize)));
 }
 
-} // unnamed namespace
-
 
 // -----------
 /*!
@@ -435,10 +520,13 @@ std::size_t fRoundedSize(std::size_t inSize) {
 
 void fMemoryZeroing(void* inPointer, std::size_t inSize) {
 
-	volatile unsigned char* oPointer = static_cast<volatile unsigned char *>(inPointer);
-	while (inSize--) {
-		*oPointer++ = 0;
-	}
+	if (!inPointer || inSize == 0) return;
+	std::memset(inPointer,0,inSize);
+
+	// The compiler has to assume this reads the zeroed memory through the
+	// pointer, so it cannot drop or sink the memset, not even with LTO or
+	// right before munmap(). Clang (Xcode and the NDK) and GCC both take it.
+	__asm__ __volatile__("" : : "r"(inPointer) : "memory");
 }
 
 

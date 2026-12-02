@@ -12,7 +12,7 @@ target_link_libraries(sqlitecipher_test_plugin PRIVATE
     Qt6::Test
 )
 
-ASqliteCipherUsePlugin(sqlitecipher_test_plugin)
+fASqliteCipherUsePlugin(sqlitecipher_test_plugin)
 
 if(NOT CMAKE_CROSSCOMPILING)
     add_test(NAME sqlitecipher_test_plugin COMMAND sqlitecipher_test_plugin)

@@ -78,6 +78,13 @@ class Q_EXPORT_SQLDRIVER_SQLITE SQLiteCipherDriver : public QSqlDriver {
 		explicit SQLiteCipherDriver(sqlite3* connection, QObject* parent = nullptr);
 		~SQLiteCipherDriver(void);
 
+		// Moves all of SQLite's memory into protected regions. Call it once at application
+		// startup (in main(), next to the protected heap initialisation), before anything in
+		// the process touches SQLite, and abort if it returns false. Until it has succeeded
+		// the driver refuses to open or adopt connections (fail closed).
+		static bool mInstallSecureMemory(void);
+		static bool mIsSecureMemoryInstalled(void);
+
 		bool hasFeature(DriverFeature f) const override;
 		bool open(
 			const QString& db,const QString& user,

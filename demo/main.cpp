@@ -12,7 +12,7 @@ int main(int argc, char *argv[])
     qDebug() << QSqlDatabase::drivers();
 
     Q_ASSERT(QSqlDatabase::isDriverAvailable("QSQLITE")); // from Qt
-    Q_ASSERT(QSqlDatabase::isDriverAvailable("SQLITECIPHER")); // from our plugin
+    Q_ASSERT(QSqlDatabase::isDriverAvailable("ASQLITECIPHER")); // from our plugin
 
     QTemporaryDir tmp;
     Q_ASSERT(tmp.isValid());
@@ -51,10 +51,10 @@ int main(int argc, char *argv[])
 //        });
 //    }
 
-//    // SQLITECIPHER
+//    // ASQLITECIPHER
 //    {
 //        // Check that SQLiteCipher is not SQLite
-//        withDB("SQLITECIPHER", [](auto db) {
+//        withDB("ASQLITECIPHER", [](auto db) {
 //            QSqlQuery q = db.exec("select sqlcipher_export()");
 //            QString errmsg = q.lastError().databaseText();
 //            qDebug() << errmsg;
@@ -62,20 +62,20 @@ int main(int argc, char *argv[])
 //        });
 
 //        // Create a SQLiteCipher db with a passphrase
-//        withDB("SQLITECIPHER", [](auto db) {
+//        withDB("ASQLITECIPHER", [](auto db) {
 //            db.exec("pragma key='foobar'");
 //            db.exec("create table foo (bar integer)");
 //            db.exec("insert into foo values (42)");
 //        });
 
 //        // Check that we can't read from the SQLiteCipher db without the passphrase
-//        withDB("SQLITECIPHER", [](auto db) {
+//        withDB("ASQLITECIPHER", [](auto db) {
 //            QSqlQuery q = db.exec("select bar from foo");
 //            Q_ASSERT(!q.next());
 //        });
 
 //        // Check that we can read from the SQLiteCipher db with the passphrase
-//        withDB("SQLITECIPHER", [](auto db) {
+//        withDB("ASQLITECIPHER", [](auto db) {
 //            db.exec("pragma key='foobar'");
 //            QSqlQuery q = db.exec("select bar from foo");
 //            Q_ASSERT(q.next());
@@ -88,7 +88,7 @@ int main(int argc, char *argv[])
     QString DB_FILE_PATH = dir + "/local.db";
     qDebug() << "DB File Path is:" << DB_FILE_PATH;
 
-    QSqlDatabase dbconn = QSqlDatabase::addDatabase("SQLITECIPHER");
+    QSqlDatabase dbconn = QSqlDatabase::addDatabase("ASQLITECIPHER");
     dbconn.setDatabaseName(DB_FILE_PATH); //localDB.db is already existing before running the application
     dbconn.setPassword("pass");
     dbconn.setConnectOptions("QSQLITE_USE_CIPHER=sqlcipher; SQLCIPHER_LEGACY=1; SQLCIPHER_LEGACY_PAGE_SIZE=4096; QSQLITE_CREATE_KEY");

@@ -19,6 +19,10 @@
 // Private include
 #include <asqlitecipherprivate.h>
 
+// System includes
+#include <atomic>
+#include <mutex>
+
 // Constants
 Q_DECLARE_OPAQUE_POINTER(sqlite3*)
 Q_DECLARE_METATYPE(sqlite3*)
@@ -31,7 +35,7 @@ Q_DECLARE_METATYPE(sqlite3_stmt*)
 		sqlite3_key(d->pAccess,oPasswordUtf8.mConstData(),oPasswordUtf8.mSize()); \
 		int oResult = sqlite3_exec(\
 			d->pAccess,\
-			QStringLiteral("SELECT count(*) FROM sqlite_master LIMIT 1").toUtf8().constData(),\
+			"SELECT count(*) FROM sqlite_master LIMIT 1",\
 			nullptr,\
 			nullptr,\
 			nullptr\
@@ -43,6 +47,9 @@ QT_BEGIN_NAMESPACE
 
 // Classes
 class SQLiteResultPrivate;
+
+// Global variables
+static std::atomic<bool> gSqliteHardeningSecureMemoryInstalled{false};
 
 
 // -----------
@@ -114,18 +121,42 @@ static void fSqliteHardeningSecureWipe(QList<QVariant> &inValues) {
 	\fn
 
 	Moves all of SQLite's memory into protected regions (see securememory_p.h).
-	Must run before SQLite is initialized, i.e. before the first connection.
+	Must run before SQLite is initialized, i.e. before anything in the process opens a
+	connection: fMemoryInstall() shuts SQLite down to swap the allocator, which is undefined
+	behaviour while a connection is open. It is therefore NOT called lazily from the driver
+	constructors any more; the application calls SQLiteCipherDriver::mInstallSecureMemory()
+	from main(). The outcome is remembered so the driver can fail closed when it is missing.
 */
 
-static void fSqliteHardeningInstallSecureMemory(void) {
+static bool fSqliteHardeningInstallSecureMemory(void) {
 
 	static std::once_flag oOnce;
 	std::call_once(oOnce, [] {
 
-		if (!ASqliteCipherSecureMemory::fMemoryInstall()) {
-			qWarning("ASQLITECIPHER: unable to enable protected memory, SQLite is already initialized.");
+		if (ASqliteCipherSecureMemory::fMemoryInstall()) {
+			gSqliteHardeningSecureMemoryInstalled.store(true, std::memory_order_release);
+		} else {
+			qCritical(
+				"ASQLITECIPHER: unable to enable protected memory, SQLite is already initialized. "
+				"The driver will refuse to open databases."
+			);
 		}
-    });
+	});
+
+	return gSqliteHardeningSecureMemoryInstalled.load(std::memory_order_acquire);
+}
+
+
+// -----------
+/*!
+	\fn
+
+
+*/
+
+static bool fSqliteHardeningSecureMemoryInstalled(void) {
+
+	return gSqliteHardeningSecureMemoryInstalled.load(std::memory_order_acquire);
 }
 
 
@@ -837,6 +868,13 @@ bool SQLiteResult::exec(void) {
 
 	QList<QVariant> oValues = boundValues();
 
+	// Drops this function's copies of the bound values on every exit path. Every value is
+	// bound with SQLITE_TRANSIENT below, so SQLite keeps its own copy in protected memory
+	// and nothing in the statement points back into these buffers once exec() returns.
+	// A buffer is only zeroed when this list is its last owner; values still shared with
+	// QSqlResult (needed to re-exec) or with the caller's QSqlQuery are left intact.
+	const auto oWipeValues = qScopeGuard([&oValues] { fSqliteHardeningSecureWipe(oValues); });
+
 	d->pSkippedStatus = false;
 	d->pSkipRow = false;
 	d->pSqlRecord.clear();
@@ -887,7 +925,9 @@ bool SQLiteResult::exec(void) {
 			oPrunedValues << oValues.at(indexes.first());
 			++iCurrentIndex;
 		}
-		oValues = oPrunedValues;
+		// The pruned list takes the place of the full one, so the scope guard wipes it too.
+		fSqliteHardeningSecureWipe(oValues);
+		oValues = std::move(oPrunedValues);
 	}
 
 	if (oParametersCountIsValid) {
@@ -907,7 +947,7 @@ bool SQLiteResult::exec(void) {
 								d->pStatement,i + 1,
 								iByteArray->constData(),
 								int(iByteArray->size()),
-								SQLITE_STATIC
+								SQLITE_TRANSIENT
 							);
 							break;
 						}
@@ -958,7 +998,7 @@ bool SQLiteResult::exec(void) {
 								i + 1,
 								iString->utf16(),
 								int(iString->size() * sizeof(QChar)),
-								SQLITE_STATIC
+								SQLITE_TRANSIENT
 							);
 							break;
 						}
@@ -1149,7 +1189,8 @@ QVariant SQLiteResult::handle() const {
 
 SQLiteCipherDriver::SQLiteCipherDriver(QObject* parent) : QSqlDriver(*new SQLiteCipherDriverPrivate, parent) {
 
-	fSqliteHardeningInstallSecureMemory();
+	// Protected memory is installed from main() (see mInstallSecureMemory()); installing it
+	// here could shut SQLite down under a connection opened elsewhere. open() fails closed.
 }
 
 
@@ -1163,9 +1204,54 @@ SQLiteCipherDriver::SQLiteCipherDriver(QObject* parent) : QSqlDriver(*new SQLite
 SQLiteCipherDriver::SQLiteCipherDriver(sqlite3* connection, QObject* parent) : QSqlDriver(*new SQLiteCipherDriverPrivate,parent) {
 
 	Q_D(SQLiteCipherDriver);
+
+	// A handle created while SQLite was not using protected memory lives on the ordinary
+	// heap, so it is not adopted: ownership stays with the caller and the driver is unusable.
+	if (!fSqliteHardeningSecureMemoryInstalled()) {
+		qCritical("ASQLITECIPHER: protected memory is not installed, refusing to adopt the connection.");
+		setLastError(
+			QSqlError(
+				tr("Error opening database"),
+				tr("Protected memory is not installed"),
+				QSqlError::ConnectionError
+			)
+		);
+		setOpen(false);
+		setOpenError(true);
+		return;
+	}
+
 	d->pAccess = connection;
 	setOpen(true);
 	setOpenError(false);
+}
+
+
+// -----------
+/*!
+	\fn
+
+	Installs protected memory for SQLite. Thread-safe and idempotent: only the first call
+	does the work, later calls return its outcome. Call it from main() before anything
+	touches SQLite and exit if it returns false.
+*/
+
+bool SQLiteCipherDriver::mInstallSecureMemory(void) {
+
+	return fSqliteHardeningInstallSecureMemory();
+}
+
+
+// -----------
+/*!
+	\fn
+
+	Returns true once mInstallSecureMemory() has succeeded.
+*/
+
+bool SQLiteCipherDriver::mIsSecureMemoryInstalled(void) {
+
+	return fSqliteHardeningSecureMemoryInstalled();
 }
 
 
@@ -1236,18 +1322,33 @@ bool SQLiteCipherDriver::open(
 
 	if (isOpen()) close();
 
+	// Fail closed: without protected memory, SQLite would hold keys and pages on the
+	// ordinary heap.
+	if (!fSqliteHardeningSecureMemoryInstalled()) {
+		setLastError(
+			QSqlError(
+				tr("Error opening database"),
+				tr("Protected memory is not installed"),
+				QSqlError::ConnectionError
+			)
+		);
+		setOpenError(true);
+		return false;
+	}
+
 	ASqliteCipherSecureBuffer oPasswordUtf8;
 	oPasswordUtf8.mSetUtf8(inPassword);
 
 	ASqliteCipherSecureBuffer oDBUtf8;
 	oDBUtf8.mSetUtf8(inDB);
 
-	QString oNewPassword = QString();
+	// The new key is kept as a view into the caller's inOptions; it is never copied
+	// into a QString on the ordinary heap. inOptions outlives this function.
+	QStringView oNewPasswordView;
 	ASqliteCipherSecureBuffer oNewPasswordUtf8;
 	const auto oWipeSecrets = qScopeGuard([&] {
 		oPasswordUtf8.mClear();
 		oDBUtf8.mClear();
-		fSqliteHardeningSecureWipe(oNewPassword);
 		oNewPasswordUtf8.mClear();
 	});
 
@@ -1321,7 +1422,7 @@ bool SQLiteCipherDriver::open(
 
 		if (iOption.startsWith(QLatin1String("QSQLITE_UPDATE_KEY"))) {
 			iOption = iOption.mid(18).trimmed();
-			if (iOption.startsWith(QLatin1Char('='))) oNewPassword = iOption.mid(1).trimmed().toString();
+			if (iOption.startsWith(QLatin1Char('='))) oNewPasswordView = iOption.mid(1).trimmed();
 			oKeyOption = ASqliteCipherSecureMemory::UPDATE_KEY;
 		}
 
@@ -1703,10 +1804,15 @@ bool SQLiteCipherDriver::open(
 					{
 						CHECK_SQLITE_KEY;
 						int oResult;
-						if (oNewPassword.isEmpty() || oNewPassword.isNull()) {
+						if (oNewPasswordView.isEmpty()) {
 							oResult = sqlite3_rekey(d->pAccess,nullptr,0);
 						} else {
-							oNewPasswordUtf8.mSetUtf8(oNewPassword);
+							// fromRawData() wraps the caller's characters without allocating a
+							// copy, so the only copy of the new key is the UTF-8 one that
+							// mSetUtf8() encodes straight into protected memory.
+							oNewPasswordUtf8.mSetUtf8(
+								QString::fromRawData(oNewPasswordView.data(),oNewPasswordView.size())
+							);
 							if (!oNewPasswordUtf8.mIsValid()) return oFailKeyOperation(tr("Cannot change password."),SQLITE_NOMEM);
 							oResult = sqlite3_rekey(d->pAccess,oNewPasswordUtf8.mConstData(),oNewPasswordUtf8.mSize());
 						}

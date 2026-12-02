@@ -1,12 +1,60 @@
-# This folder is self-contained: it can also be added directly to an
-# application project with add_subdirectory().
+# ASQLITECIPHER: Qt SQL driver with SQLite3 Multiple Ciphers encryption.
+# Needs Qt 6.12 or later and CMake 3.24 or later.
+#
+# The plugin is always built as a static library and linked into the
+# application. There are two ways to use it.
+#
+# ------------------------------------------------------------------------
+# 1. Install it into the Qt kit (every application gets it on its own)
+# ------------------------------------------------------------------------
+# Build this project with the Qt kit, then install the plugin into it:
+#
+#   cmake -S <this project> -B build -DCMAKE_PREFIX_PATH=<Qt kit>
+#         (iOS / Android: configure with <Qt kit>/bin/qt-cmake instead)
+#   cmake --build build --target install_plugin
+#
+# Install Debug and Release one after the other to have both in the kit.
+# Each Qt kit has its own copy: install once for every kit you use (iOS
+# device, iOS simulator, every Android ABI, macOS, ...).
+#
+# From then on every executable and shared library built with that kit that
+# links Qt6::Sql gets the driver, with no change to the application project:
+#
+#   find_package(Qt6 REQUIRED COMPONENTS Sql)
+#   target_link_libraries(myapp PRIVATE Qt6::Sql)
+#   ...
+#   QSqlDatabase::addDatabase("ASQLITECIPHER");
+#
+# To leave the driver out of one application:
+#   qt_import_plugins(myapp EXCLUDE Qt6::ASqliteCipherDriverPlugin)
+#
+# ------------------------------------------------------------------------
+# 2. Add it to an application project (nothing installed into Qt)
+# ------------------------------------------------------------------------
+# Copy this "sqlitecipher" folder into the application project and add to the
+# application's CMakeLists.txt, after find_package(Qt6 ...):
+#
+#   add_subdirectory(sqlitecipher)
+#   fASqliteCipherUsePlugin(myapp)
+#
+# The plugin is compiled together with the application and linked into it
+# statically; no code is needed in the application to register the driver.
+# fASqliteCipherUsePlugin() is defined at the end of this file. It does the same
+# as target_link_libraries(myapp PRIVATE ASqliteCipher::Plugin), and in
+# addition leaves out the copy from the Qt kit if the plugin is also installed
+# there (way 1), so the driver is never linked in twice.
+#
+# Options (set them before add_subdirectory() or with -D on the command line):
+#   A_SQLITECIPHER_HARDENING   compiler hardening flags (default ON)
+# ------------------------------------------------------------------------
+
 enable_language(C)
 
 find_package(Qt6 6.12 REQUIRED COMPONENTS Core CorePrivate Sql SqlPrivate)
 
 # SQLite3 Multiple Ciphers build configuration. The driver includes the
 # amalgamation header, so both targets below get the same definitions.
-set(SQLITE3MC_DEFINITIONS
+set(A_SQLITE3MC_DEFINITIONS
     THREADSAFE=1
     SQLITE_MAX_ATTACHED=10
     SQLITE_SOUNDEX
@@ -34,20 +82,20 @@ set(SQLITE3MC_DEFINITIONS
 )
 # Compile-time hardening for both targets of the plugin (clang on macOS, iOS
 # and Android). Flags the compiler does not know are skipped.
-option(SQLITECIPHER_HARDENING "Build the plugin with compiler and linker hardening flags" ON)
+option(A_SQLITECIPHER_HARDENING "Build the plugin with compiler and linker hardening flags" ON)
 
 include(CheckCCompilerFlag)
 include(CheckCSourceCompiles)
 
-function(ASqliteCipherHardening target)
+function(fASqliteCipherHardening A_TARGET)
 
-    if(NOT SQLITECIPHER_HARDENING)
+    if(NOT A_SQLITECIPHER_HARDENING)
         return()
     endif()
 
     # Export nothing but the Qt plugin entry points: the bundled SQLite stays
     # private to the plugin.
-    set_target_properties(${target} PROPERTIES
+    set_target_properties(${A_TARGET} PROPERTIES
         C_VISIBILITY_PRESET hidden
         CXX_VISIBILITY_PRESET hidden
         VISIBILITY_INLINES_HIDDEN ON
@@ -55,15 +103,15 @@ function(ASqliteCipherHardening target)
     )
 
     # Stack canaries for every function with a local array or address-taken local.
-    check_c_compiler_flag(-fstack-protector-strong SQLITECIPHER_HAS_STACK_PROTECTOR_STRONG)
-    if(SQLITECIPHER_HAS_STACK_PROTECTOR_STRONG)
-        target_compile_options(${target} PRIVATE -fstack-protector-strong)
+    check_c_compiler_flag(-fstack-protector-strong A_SQLITECIPHER_HAS_STACK_PROTECTOR_STRONG)
+    if(A_SQLITECIPHER_HAS_STACK_PROTECTOR_STRONG)
+        target_compile_options(${A_TARGET} PRIVATE -fstack-protector-strong)
     endif()
 
     # Uninitialized stack variables read as zero instead of leftover data.
-    check_c_compiler_flag(-ftrivial-auto-var-init=zero SQLITECIPHER_HAS_AUTO_VAR_INIT_ZERO)
-    if(SQLITECIPHER_HAS_AUTO_VAR_INIT_ZERO)
-        target_compile_options(${target} PRIVATE -ftrivial-auto-var-init=zero)
+    check_c_compiler_flag(-ftrivial-auto-var-init=zero A_SQLITECIPHER_HAS_AUTO_VAR_INIT_ZERO)
+    if(A_SQLITECIPHER_HAS_AUTO_VAR_INIT_ZERO)
+        target_compile_options(${A_TARGET} PRIVATE -ftrivial-auto-var-init=zero)
     endif()
 
     # Bounds-checked libc string / memory functions. Needs optimization, so it
@@ -76,33 +124,33 @@ function(ASqliteCipherHardening target)
 			(void)argv; char buf[8];
 			return (int)__builtin_dynamic_object_size(buf, 1) - 8 + argc - argc;
 		}"
-		SQLITECIPHER_HAS_DYNAMIC_OBJECT_SIZE
+		A_SQLITECIPHER_HAS_DYNAMIC_OBJECT_SIZE
 	)
-    if(SQLITECIPHER_HAS_DYNAMIC_OBJECT_SIZE)
-        set(fortify_level 3)
+    if(A_SQLITECIPHER_HAS_DYNAMIC_OBJECT_SIZE)
+        set(A_FORTIFY_LEVEL 3)
     else()
-        set(fortify_level 2)
+        set(A_FORTIFY_LEVEL 2)
     endif()
-    target_compile_options(${target} PRIVATE
-        "$<$<NOT:$<CONFIG:Debug>>:SHELL:-U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=${fortify_level}>"
+    target_compile_options(${A_TARGET} PRIVATE
+        "$<$<NOT:$<CONFIG:Debug>>:SHELL:-U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=${A_FORTIFY_LEVEL}>"
     )
 
     # Format string mistakes are errors.
-    target_compile_options(${target} PRIVATE -Wformat -Wformat-security -Werror=format-security)
+    target_compile_options(${A_TARGET} PRIVATE -Wformat -Wformat-security -Werror=format-security)
 
     if(ANDROID)
         # Pointer authentication and branch target identification on arm64.
         if(ANDROID_ABI STREQUAL "arm64-v8a")
-            check_c_compiler_flag(-mbranch-protection=standard SQLITECIPHER_HAS_BRANCH_PROTECTION)
-            if(SQLITECIPHER_HAS_BRANCH_PROTECTION)
-                target_compile_options(${target} PRIVATE -mbranch-protection=standard)
+            check_c_compiler_flag(-mbranch-protection=standard A_SQLITECIPHER_HAS_BRANCH_PROTECTION)
+            if(A_SQLITECIPHER_HAS_BRANCH_PROTECTION)
+                target_compile_options(${A_TARGET} PRIVATE -mbranch-protection=standard)
             endif()
         endif()
 
         # Read-only relocations, immediate binding, non-executable stack.
-        get_target_property(target_type ${target} TYPE)
-        if(target_type STREQUAL "MODULE_LIBRARY" OR target_type STREQUAL "SHARED_LIBRARY")
-            target_link_options(${target} PRIVATE
+        get_target_property(A_TARGET_TYPE ${A_TARGET} TYPE)
+        if(A_TARGET_TYPE STREQUAL "MODULE_LIBRARY" OR A_TARGET_TYPE STREQUAL "SHARED_LIBRARY")
+            target_link_options(${A_TARGET} PRIVATE
                 "LINKER:-z,relro"
                 "LINKER:-z,now"
                 "LINKER:-z,noexecstack"
@@ -120,9 +168,9 @@ set_target_properties(sqlite3mc PROPERTIES
     POSITION_INDEPENDENT_CODE ON
     AUTOMOC OFF
 )
-target_compile_definitions(sqlite3mc PRIVATE ${SQLITE3MC_DEFINITIONS})
+target_compile_definitions(sqlite3mc PRIVATE ${A_SQLITE3MC_DEFINITIONS})
 
-ASqliteCipherHardening(sqlite3mc)
+fASqliteCipherHardening(sqlite3mc)
 
 target_compile_options(sqlite3mc PRIVATE -w -Wno-error=format-security)
 
@@ -153,24 +201,41 @@ if(ANDROID)
 	endif()
 endif()
 
-qt_add_plugin(sqlitecipher
+# -----------------------------------------------
+# The plugin is always a static library, whatever kind of Qt it is built with
+# (static Qt on iOS, shared Qt on Android, macOS, Linux and Windows).
+#
+# qt_add_plugin(STATIC) also creates the object library "sqlitecipher_init",
+# which holds Q_IMPORT_PLUGIN(ASqliteCipherDriverPlugin). Whatever links the
+# "sqlitecipher" target also gets that object, so the driver registers itself
+# with Qt without any code in the application.
+qt_add_plugin(sqlitecipher STATIC
     PLUGIN_TYPE sqldrivers
-	CLASS_NAME ASqliteCipherDriverPlugin
+    CLASS_NAME ASqliteCipherDriverPlugin
+    OUTPUT_TARGETS A_SQLITECIPHER_INIT_TARGET
+)
+add_library(ASqliteCipher::Plugin ALIAS sqlitecipher)
+
+# The init object library must hold nothing but the Q_IMPORT_PLUGIN object.
+set_target_properties(${A_SQLITECIPHER_INIT_TARGET} PROPERTIES
+    AUTOMOC OFF
+    AUTOUIC OFF
+    AUTORCC OFF
 )
 
 target_sources(sqlitecipher
-	PRIVATE
-		$<TARGET_OBJECTS:sqlite3mc>
-		ASqliteCipherDriverPlugin.json
-		asqlitecipherdatamodels.h
-		asqliteciphermain.cpp
-		asqlitecipherdriver.cpp
-		asqlitecipherdriver.h
-		asqliteciphermemory.cpp
-		asqliteciphermemory.h
-		asqliteciphersecurebuffer.h
-		asqliteciphersecurebuffer.cpp
-		asqlitecipherprivate.h
+    PRIVATE
+        $<TARGET_OBJECTS:sqlite3mc>
+        ASqliteCipherDriverPlugin.json
+        asqlitecipherdatamodels.h
+        asqliteciphermain.cpp
+        asqlitecipherdriver.cpp
+        asqlitecipherdriver.h
+        asqliteciphermemory.cpp
+        asqliteciphermemory.h
+        asqliteciphersecurebuffer.h
+        asqliteciphersecurebuffer.cpp
+        asqlitecipherprivate.h
 )
 
 target_include_directories(sqlitecipher PRIVATE
@@ -181,37 +246,53 @@ target_include_directories(sqlitecipher PRIVATE
 target_compile_definitions(sqlitecipher PRIVATE
     QT_NO_CAST_TO_ASCII
     QT_NO_CAST_FROM_ASCII
-    ${SQLITE3MC_DEFINITIONS}
+    ${A_SQLITE3MC_DEFINITIONS}
 )
 
-get_target_property(sqlitecipher_type sqlitecipher TYPE)
-if(sqlitecipher_type STREQUAL "STATIC_LIBRARY")
-    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/sqlitecipher_import.cpp.in"
-		"#include <QtPlugin>\n\nQ_IMPORT_PLUGIN(ASqliteCipherDriverPlugin)\n")
-    configure_file("${CMAKE_CURRENT_BINARY_DIR}/sqlitecipher_import.cpp.in"
-        "${CMAKE_CURRENT_BINARY_DIR}/sqlitecipher_import.cpp" COPYONLY)
-    target_sources(sqlitecipher PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/sqlitecipher_import.cpp")
-endif()
-
 set_target_properties(sqlitecipher PROPERTIES
+    OUTPUT_NAME asqlitecipher
+    DEBUG_POSTFIX _debug
     AUTOMOC ON
     CXX_STANDARD 17
     CXX_STANDARD_REQUIRED ON
-)
-
-ASqliteCipherHardening(sqlitecipher)
-
-target_link_libraries(sqlitecipher PRIVATE
-    Qt6::Core
-    Qt6::CorePrivate
-    Qt6::Sql
-    Qt6::SqlPrivate
-)
-
-set_target_properties(sqlitecipher PROPERTIES
-    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/plugins/sqldrivers"
     ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/plugins/sqldrivers"
 )
+
+fASqliteCipherHardening(sqlitecipher)
+
+# The private Qt headers are only needed to compile the driver. They are kept
+# out of the link interface, so an application needs nothing but Core and Sql.
+target_link_libraries(sqlitecipher PRIVATE
+    Qt6::Core
+    Qt6::Sql
+    $<BUILD_INTERFACE:Qt6::CorePrivate>
+    $<BUILD_INTERFACE:Qt6::SqlPrivate>
+)
+
+# -----------------------------------------------
+# Links the plugin of this build tree statically into an application target
+# (the demo and the test, or an application that added this folder with
+# add_subdirectory()):
+#
+#   fASqliteCipherUsePlugin(myapp)
+#
+# The same as target_link_libraries(myapp PRIVATE ASqliteCipher::Plugin), but
+# if the plugin is also installed in the Qt kit (see below), the copy from the
+# kit is left out, so the driver is not linked in twice.
+function(fASqliteCipherUsePlugin A_TARGET)
+    if(TARGET Qt6::ASqliteCipherDriverPlugin)
+        qt_import_plugins(${A_TARGET} EXCLUDE Qt6::ASqliteCipherDriverPlugin)
+    endif()
+    target_link_libraries(${A_TARGET} PRIVATE ASqliteCipher::Plugin)
+
+    # Every Android package needs Qt Gui: androiddeployqt only deploys the
+    # Android platform plugin (libplugins_platforms_qtforandroid.so) when the
+    # application links Qt Gui.
+    if(ANDROID)
+        find_package(Qt6 6.12 REQUIRED COMPONENTS Gui)
+        target_link_libraries(${A_TARGET} PRIVATE Qt6::Gui)
+    endif()
+endfunction()
 
 # -----------------------------------------------
 # Installation into the Qt kit. Only offered when this is the main project,
@@ -219,90 +300,81 @@ set_target_properties(sqlitecipher PROPERTIES
 # Run one of these from the build folder:
 #   cmake --install .                         (add "--config Release" for Xcode builds)
 #   cmake --build . --target install_plugin   (builds the plugin first, installs only the plugin)
+# Install Debug and Release one after the other to have both in the kit.
 #
-# Two things are installed:
-#  - the plugin, next to the other SQL drivers of the Qt kit
-#  - a CMake file next to the CMake files of Qt Sql, which registers the plugin
-#    with Qt. From then on every application built with this kit that uses
-#    Qt Sql gets the driver on its own: linked in on iOS, packaged into the
-#    APK on Android, loaded from the kit on macOS.
+# Installed into the kit:
+#  - plugins/sqldrivers/libasqlitecipher[_debug].a (asqlitecipher[_debug].lib on Windows)
+#  - plugins/sqldrivers/objects-<config>/ASqliteCipherDriverPlugin_init/...,
+#    the object that registers the driver with Qt
+#  - lib/cmake/Qt6Sql/Qt6ASqliteCipherDriverPlugin*.cmake, which register
+#    the plugin with Qt Sql the same way Qt's own static plugins are
+#
+# From then on Qt links the driver into every executable and shared library
+# built with this kit that links Qt6::Sql (on Android that is the
+# application library), with no change to the application project.
+# An application can leave it out with
+#   qt_import_plugins(myapp EXCLUDE Qt6::ASqliteCipherDriverPlugin)
+#
+# Each Qt kit has its own copy: Qt 6.12 ships separate kits for the iOS
+# device and the iOS simulator, and one kit per Android ABI. Build and install
+# the plugin once with each kit you use.
 
-get_filename_component(sqlitecipher_project_dir "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
-if(CMAKE_SOURCE_DIR STREQUAL sqlitecipher_project_dir)
-    set(SQLITECIPHER_INSTALL_DIR "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_PLUGINS}/sqldrivers"
+get_filename_component(A_SQLITECIPHER_PROJECT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
+if(CMAKE_SOURCE_DIR STREQUAL A_SQLITECIPHER_PROJECT_DIR)
+    set(A_SQLITECIPHER_INSTALL_DIR "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_PLUGINS}/sqldrivers"
         CACHE PATH "Directory the sqlitecipher plugin is installed to")
-    set(SQLITECIPHER_CMAKE_INSTALL_DIR "${Qt6Sql_DIR}"
-        CACHE PATH "Directory the CMake file registering the plugin with Qt is installed to")
-    message(STATUS "sqlitecipher plugin install directory: ${SQLITECIPHER_INSTALL_DIR}")
-    message(STATUS "sqlitecipher Qt registration directory: ${SQLITECIPHER_CMAKE_INSTALL_DIR}")
+    set(A_SQLITECIPHER_CMAKE_INSTALL_DIR "${Qt6Sql_DIR}"
+        CACHE PATH "Directory the CMake files registering the plugin with Qt are installed to")
+    message(STATUS "sqlitecipher plugin install directory: ${A_SQLITECIPHER_INSTALL_DIR}")
+    message(STATUS "sqlitecipher Qt registration directory: ${A_SQLITECIPHER_CMAKE_INSTALL_DIR}")
 
-    if(IOS)
-        install(CODE "
-            set(NEW_LIB \"$<TARGET_FILE:sqlitecipher>\")
-            set(DEST_LIB \"${SQLITECIPHER_INSTALL_DIR}/$<TARGET_FILE_NAME:sqlitecipher>\")
-            include(\"${CMAKE_CURRENT_SOURCE_DIR}/InstallAppleStaticLibrary.cmake\")"
-            COMPONENT sqlitecipher
-        )
-    else()
-        install(TARGETS sqlitecipher
-            LIBRARY DESTINATION "${SQLITECIPHER_INSTALL_DIR}" COMPONENT sqlitecipher
-            ARCHIVE DESTINATION "${SQLITECIPHER_INSTALL_DIR}" COMPONENT sqlitecipher
-        )
-    endif()
+    # Paths in the CMake files are relative to their own folder, so the kit
+    # can still be moved after the installation.
+    file(RELATIVE_PATH A_SQLITECIPHER_RELATIVE_DIR
+        "${A_SQLITECIPHER_CMAKE_INSTALL_DIR}" "${A_SQLITECIPHER_INSTALL_DIR}")
 
-	configure_file(Qt6ASqliteCipherDriverPluginConfig.cmake.in
-		"${CMAKE_CURRENT_BINARY_DIR}/Qt6ASqliteCipherDriverPluginConfig.cmake.genex" @ONLY)
-    file(GENERATE
-		OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/qtkit/$<CONFIG>/Qt6ASqliteCipherDriverPluginConfig.cmake"
-		INPUT "${CMAKE_CURRENT_BINARY_DIR}/Qt6ASqliteCipherDriverPluginConfig.cmake.genex"
+    set(A_CONFIG_GENEX "$<IF:$<BOOL:$<CONFIG>>,$<CONFIG>,NoConfig>")
+    set(A_INIT_OBJECT_DIR "objects-${A_CONFIG_GENEX}/ASqliteCipherDriverPlugin_init")
+    set(A_INIT_OBJECT_NAME "ASqliteCipherDriverPlugin_init${CMAKE_CXX_OUTPUT_EXTENSION}")
+
+    install(TARGETS sqlitecipher
+        ARCHIVE DESTINATION "${A_SQLITECIPHER_INSTALL_DIR}" COMPONENT sqlitecipher
     )
-	install(FILES "${CMAKE_CURRENT_BINARY_DIR}/qtkit/$<CONFIG>/Qt6ASqliteCipherDriverPluginConfig.cmake"
-        DESTINATION "${SQLITECIPHER_CMAKE_INSTALL_DIR}" COMPONENT sqlitecipher
+    install(FILES "$<TARGET_OBJECTS:${A_SQLITECIPHER_INIT_TARGET}>"
+        DESTINATION "${A_SQLITECIPHER_INSTALL_DIR}/${A_INIT_OBJECT_DIR}"
+        RENAME "${A_INIT_OBJECT_NAME}"
+        COMPONENT sqlitecipher
+    )
+
+    install(FILES Qt6ASqliteCipherDriverPluginConfig.cmake
+        DESTINATION "${A_SQLITECIPHER_CMAKE_INSTALL_DIR}" COMPONENT sqlitecipher
+    )
+
+    # One file per build configuration, with the location of its library and
+    # its init object.
+    set(A_CONFIG_UPPER "$<UPPER_CASE:${A_CONFIG_GENEX}>")
+    set(A_PLUGIN_DIR "\${CMAKE_CURRENT_LIST_DIR}/${A_SQLITECIPHER_RELATIVE_DIR}")
+    file(GENERATE
+        OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/qtkit/Qt6ASqliteCipherDriverPluginTargets-${A_CONFIG_GENEX}.cmake"
+        CONTENT "# Generated by the sqlitecipher project for the ${A_CONFIG_GENEX} build.
+set_property(TARGET Qt6::ASqliteCipherDriverPlugin APPEND PROPERTY IMPORTED_CONFIGURATIONS ${A_CONFIG_UPPER})
+set_target_properties(Qt6::ASqliteCipherDriverPlugin PROPERTIES
+    IMPORTED_LOCATION_${A_CONFIG_UPPER} \"${A_PLUGIN_DIR}/$<TARGET_FILE_NAME:sqlitecipher>\"
+)
+set_property(TARGET Qt6::ASqliteCipherDriverPlugin_init APPEND PROPERTY IMPORTED_CONFIGURATIONS ${A_CONFIG_UPPER})
+set_target_properties(Qt6::ASqliteCipherDriverPlugin_init PROPERTIES
+    IMPORTED_OBJECTS_${A_CONFIG_UPPER} \"${A_PLUGIN_DIR}/${A_INIT_OBJECT_DIR}/${A_INIT_OBJECT_NAME}\"
+)
+"
+    )
+    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/qtkit/Qt6ASqliteCipherDriverPluginTargets-${A_CONFIG_GENEX}.cmake"
+        DESTINATION "${A_SQLITECIPHER_CMAKE_INSTALL_DIR}" COMPONENT sqlitecipher
     )
 
     add_custom_target(install_plugin
         COMMAND "${CMAKE_COMMAND}" --install "${CMAKE_BINARY_DIR}" --component sqlitecipher --config "$<CONFIG>"
-        DEPENDS sqlitecipher
-        COMMENT "Installing the sqlitecipher plugin to ${SQLITECIPHER_INSTALL_DIR}"
+        DEPENDS sqlitecipher ${A_SQLITECIPHER_INIT_TARGET}
+        COMMENT "Installing the sqlitecipher plugin to ${A_SQLITECIPHER_INSTALL_DIR}"
         VERBATIM
     )
 endif()
-
-# -----------------------------------------------
-# Makes the plugin of this build tree available to an application target of
-# the same build tree (the demo and the test, or an application that added
-# this project with add_subdirectory()). Applications built separately get the
-# plugin from the Qt kit once it is installed there.
-#  - static Qt (iOS): links the whole plugin, which registers itself with Qt
-#  - Android: bundles it into the APK (and links Qt Gui, which every Android package needs)
-#  - macOS: copies it into a "sqldrivers" folder next to the executable, one of
-#    the places Qt looks for SQL drivers
-
-function(ASqliteCipherUsePlugin target)
-
-	if(TARGET Qt6::ASqliteCipherDriverPlugin)
-		qt_import_plugins(${target} EXCLUDE Qt6::ASqliteCipherDriverPlugin)
-    endif()
-
-    get_target_property(plugin_type sqlitecipher TYPE)
-    if(plugin_type STREQUAL "STATIC_LIBRARY")
-        target_link_libraries(${target} PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,sqlitecipher>")
-    elseif(ANDROID)
-        add_dependencies(${target} sqlitecipher)
-        get_target_property(plugin_dir sqlitecipher LIBRARY_OUTPUT_DIRECTORY)
-        set_property(TARGET ${target} APPEND PROPERTY QT_ANDROID_EXTRA_PLUGINS "${plugin_dir}")
-        find_package(Qt6 6.12 REQUIRED COMPONENTS Gui)
-        target_link_libraries(${target} PRIVATE Qt6::Gui)
-    else()
-        add_custom_target(${target}_sqlitecipher ALL
-            COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:${target}>/sqldrivers"
-            COMMAND "${CMAKE_COMMAND}" -E copy_if_different
-                    "$<TARGET_FILE:sqlitecipher>"
-                    "$<TARGET_FILE_DIR:${target}>/sqldrivers/$<TARGET_FILE_NAME:sqlitecipher>"
-            DEPENDS sqlitecipher
-            COMMENT "Copying the sqlitecipher plugin next to ${target}"
-            VERBATIM
-        )
-        add_dependencies(${target} ${target}_sqlitecipher)
-    endif()
-endfunction()
