@@ -1,4 +1,4 @@
-Arboreus Sqlite Cipher plugin for Qt 6+ mobile iOS or Android applications
+ASQLITECIPHER plugin for Qt 6+ mobile iOS or Android applications
 ====================
 
 This is redeveloped fork of https://github.com/devbean/qtciphersqliteplugin
