@@ -5,7 +5,7 @@ This is deeply redeveloped fork of https://github.com/devbean/qtciphersqliteplug
 
 ASQLITECIPHER plugin tested with Qt 6.12.1 framework for using it on iOS, Android and MacOS. It could be used on Windows and Linux too within some platform related adjustments of memory hardening. Feel free to adjust it by your own and run test application added to this plugin.
 
-Under the hood of this plugin Sqlite3MC 2.7.0 library.https://github.com/utelle/SQLite3MultipleCiphers. 
+Under the hood of this plugin Sqlite3MC 2.7.0 library https://github.com/utelle/SQLite3MultipleCiphers. 
 Sqlite3MC library under the MIT license.
 
 ## Security Architecture & Memory Hardening
