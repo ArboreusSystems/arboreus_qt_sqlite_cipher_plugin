@@ -10,7 +10,7 @@
 #include <QTemporaryDir>
 
 #include <asqlitecipherdriver.h>
-#include "asqliteciphermemory.h"
+#include <asqliteciphermemory.h>
 
 static const char gConnection[] = "demo_static";
 

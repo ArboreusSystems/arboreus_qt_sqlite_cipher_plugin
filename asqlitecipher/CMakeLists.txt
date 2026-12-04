@@ -261,9 +261,9 @@ target_sources(${A_NAME_TARGET}
 )
 
 target_include_directories(${A_NAME_TARGET}
-	PRIVATE
-		${CMAKE_CURRENT_SOURCE_DIR}
-		${CMAKE_CURRENT_SOURCE_DIR}/sqlite3
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/sqlite3>
 )
 
 target_compile_definitions(${A_NAME_TARGET}

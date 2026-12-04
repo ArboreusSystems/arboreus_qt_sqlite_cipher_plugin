@@ -61,7 +61,7 @@
 
 // Application C includes
 extern "C" {
-#include "sqlite3mc_amalgamation.h"
+#include <sqlite3mc_amalgamation.h>
 }
 
 // Namespace
