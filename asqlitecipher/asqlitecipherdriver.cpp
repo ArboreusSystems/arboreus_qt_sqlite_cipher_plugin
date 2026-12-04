@@ -46,10 +46,10 @@ Q_DECLARE_METATYPE(sqlite3_stmt*)
 QT_BEGIN_NAMESPACE
 
 // Classes
-class SQLiteResultPrivate;
+class ASQLiteResultPrivate;
 
 // Global variables
-static std::atomic<bool> gSqliteHardeningSecureMemoryInstalled{false};
+inline std::atomic<bool> gSqliteHardeningSecureMemoryInstalled{false};
 
 
 // -----------
@@ -367,7 +367,7 @@ static void fSqliteHandleCallback(
 	Q_UNUSED(inOperation);
 	Q_UNUSED(inDBName);
 
-	SQLiteCipherDriver* oDriver = static_cast<SQLiteCipherDriver*>(inObject);
+	ASQLiteCipherDriver* oDriver = static_cast<ASQLiteCipherDriver*>(inObject);
 	if (oDriver) {
 		QMetaObject::invokeMethod(
 			oDriver,
@@ -433,15 +433,15 @@ static void fSqliteRegexpCleanup(void* inCache) {
 // ASqliteCipher driver classes
 
 // Class definition
-class SQLiteResult : public QSqlCachedResult {
+class ASQLiteResult : public QSqlCachedResult {
 
-	Q_DECLARE_PRIVATE(SQLiteResult)
-	friend class SQLiteCipherDriver;
+	Q_DECLARE_PRIVATE(ASQLiteResult)
+	friend class ASQLiteCipherDriver;
 
 	public:
 
-		explicit SQLiteResult(const SQLiteCipherDriver* db);
-		~SQLiteResult(void);
+		explicit ASQLiteResult(const ASQLiteCipherDriver* db);
+		~ASQLiteResult(void);
 
 		QVariant handle() const override;
 
@@ -462,23 +462,23 @@ class SQLiteResult : public QSqlCachedResult {
 };
 
 // Class definition
-class SQLiteCipherDriverPrivate : public QSqlDriverPrivate {
+class ASQLiteCipherDriverPrivate : public QSqlDriverPrivate {
 
-	Q_DECLARE_PUBLIC(SQLiteCipherDriver)
+	Q_DECLARE_PUBLIC(ASQLiteCipherDriver)
 
 	public:
 
 		sqlite3* pAccess;
-		QList <SQLiteResult*> pResults;
+		QList <ASQLiteResult*> pResults;
 		QStringList pNotificationID;
 
-		inline SQLiteCipherDriverPrivate() : QSqlDriverPrivate(), pAccess(nullptr) {}
+		inline ASQLiteCipherDriverPrivate() : QSqlDriverPrivate(), pAccess(nullptr) {}
 };
 
 // Class definition
-class SQLiteResultPrivate : public QSqlCachedResultPrivate {
+class ASQLiteResultPrivate : public QSqlCachedResultPrivate {
 
-	Q_DECLARE_PUBLIC(SQLiteResult)
+	Q_DECLARE_PUBLIC(ASQLiteResult)
 
 	public:
 
@@ -488,8 +488,8 @@ class SQLiteResultPrivate : public QSqlCachedResultPrivate {
 		QSqlRecord pSqlRecord;
 		QList<QVariant> pFirstRow;
 
-		Q_DECLARE_SQLDRIVER_PRIVATE(SQLiteCipherDriver)
-		SQLiteResultPrivate(SQLiteResult* q, const SQLiteCipherDriver* drv);
+		Q_DECLARE_SQLDRIVER_PRIVATE(ASQLiteCipherDriver)
+		ASQLiteResultPrivate(ASQLiteResult* q, const ASQLiteCipherDriver* drv);
 		void cleanup(void);
 		bool fetchNext(QSqlCachedResult::ValueCache& values, int idx, bool initialFetch);
 		void initColumns(bool emptyResultset);
@@ -507,7 +507,7 @@ class SQLiteResultPrivate : public QSqlCachedResultPrivate {
 	Doc.
 */
 
-SQLiteResultPrivate::SQLiteResultPrivate(SQLiteResult* q, const SQLiteCipherDriver* drv) : QSqlCachedResultPrivate(q, drv) {
+ASQLiteResultPrivate::ASQLiteResultPrivate(ASQLiteResult* q, const ASQLiteCipherDriver* drv) : QSqlCachedResultPrivate(q, drv) {
 
 	pStatement = nullptr,
 	pSkippedStatus = false,
@@ -522,9 +522,9 @@ SQLiteResultPrivate::SQLiteResultPrivate(SQLiteResult* q, const SQLiteCipherDriv
 	Doc.
 */
 
-void SQLiteResultPrivate::cleanup(void) {
+void ASQLiteResultPrivate::cleanup(void) {
 
-	Q_Q(SQLiteResult);
+	Q_Q(ASQLiteResult);
     finalize();
 	pSqlRecord.clear();
 	pSkippedStatus = false;
@@ -544,7 +544,7 @@ void SQLiteResultPrivate::cleanup(void) {
 	Doc.
 */
 
-void SQLiteResultPrivate::finalize(void) {
+void ASQLiteResultPrivate::finalize(void) {
 
 	if (!pStatement) return;
 
@@ -560,9 +560,9 @@ void SQLiteResultPrivate::finalize(void) {
 	Doc.
 */
 
-void SQLiteResultPrivate::initColumns(bool inEmptyResultSet) {
+void ASQLiteResultPrivate::initColumns(bool inEmptyResultSet) {
 
-	Q_Q(SQLiteResult);
+	Q_Q(ASQLiteResult);
 
 	int oNumberOfColumns = sqlite3_column_count(pStatement);
 	if (oNumberOfColumns <= 0) return;
@@ -603,9 +603,9 @@ void SQLiteResultPrivate::initColumns(bool inEmptyResultSet) {
 	Doc.
 */
 
-bool SQLiteResultPrivate::fetchNext(QSqlCachedResult::ValueCache& inValues, int inIndex, bool inInitialFetch) {
+bool ASQLiteResultPrivate::fetchNext(QSqlCachedResult::ValueCache& inValues, int inIndex, bool inInitialFetch) {
 
-	Q_Q(SQLiteResult);
+	Q_Q(ASQLiteResult);
 
 	int oResult;
 	int i;
@@ -723,10 +723,10 @@ bool SQLiteResultPrivate::fetchNext(QSqlCachedResult::ValueCache& inValues, int 
 	Doc.
 */
 
-SQLiteResult::SQLiteResult(const SQLiteCipherDriver* inDB) : QSqlCachedResult(*new SQLiteResultPrivate(this,inDB)) {
+ASQLiteResult::ASQLiteResult(const ASQLiteCipherDriver* inDB) : QSqlCachedResult(*new ASQLiteResultPrivate(this,inDB)) {
 
-	Q_D(SQLiteResult);
-	const_cast<SQLiteCipherDriverPrivate*>(d->drv_d_func())->pResults.append(this);
+	Q_D(ASQLiteResult);
+	const_cast<ASQLiteCipherDriverPrivate*>(d->drv_d_func())->pResults.append(this);
 }
 
 
@@ -737,10 +737,10 @@ SQLiteResult::SQLiteResult(const SQLiteCipherDriver* inDB) : QSqlCachedResult(*n
 	Doc.
 */
 
-SQLiteResult::~SQLiteResult(void) {
+ASQLiteResult::~ASQLiteResult(void) {
 
-	Q_D(SQLiteResult);
-	if (d->drv_d_func()) const_cast<SQLiteCipherDriverPrivate*>(d->drv_d_func())->pResults.removeOne(this);
+	Q_D(ASQLiteResult);
+	if (d->drv_d_func()) const_cast<ASQLiteCipherDriverPrivate*>(d->drv_d_func())->pResults.removeOne(this);
 	d->cleanup();
 }
 
@@ -752,7 +752,7 @@ SQLiteResult::~SQLiteResult(void) {
 	Doc.
 */
 
-void SQLiteResult::virtual_hook(int inID, void* inData) {
+void ASQLiteResult::virtual_hook(int inID, void* inData) {
 
 	QSqlCachedResult::virtual_hook(inID,inData);
 }
@@ -765,7 +765,7 @@ void SQLiteResult::virtual_hook(int inID, void* inData) {
 	Doc.
 */
 
-bool SQLiteResult::reset(const QString &inQuery) {
+bool ASQLiteResult::reset(const QString &inQuery) {
 
 	if (!prepare(inQuery)) return false;
 	return exec();
@@ -779,9 +779,9 @@ bool SQLiteResult::reset(const QString &inQuery) {
 	Doc.
 */
 
-bool SQLiteResult::prepare(const QString& inQuery) {
+bool ASQLiteResult::prepare(const QString& inQuery) {
 
-	Q_D(SQLiteResult);
+	Q_D(ASQLiteResult);
 
 	if (!driver() || !driver()->isOpen() || driver()->isOpenError()) return false;
 	d->cleanup();
@@ -825,7 +825,7 @@ bool SQLiteResult::prepare(const QString& inQuery) {
 	Doc.
 */
 
-bool SQLiteResult::execBatch(bool inArrayBind) {
+bool ASQLiteResult::execBatch(bool inArrayBind) {
 
 	Q_UNUSED(inArrayBind)
 
@@ -862,9 +862,9 @@ bool SQLiteResult::execBatch(bool inArrayBind) {
 	Doc.
 */
 
-bool SQLiteResult::exec(void) {
+bool ASQLiteResult::exec(void) {
 
-	Q_D(SQLiteResult);
+	Q_D(ASQLiteResult);
 
 	QList<QVariant> oValues = boundValues();
 
@@ -1064,9 +1064,9 @@ bool SQLiteResult::exec(void) {
 	Doc.
 */
 
-bool SQLiteResult::gotoNext(QSqlCachedResult::ValueCache& inRow, int inIndex) {
+bool ASQLiteResult::gotoNext(QSqlCachedResult::ValueCache& inRow, int inIndex) {
 
-	Q_D(SQLiteResult);
+	Q_D(ASQLiteResult);
 
 	return d->fetchNext(inRow, inIndex, false);
 }
@@ -1079,7 +1079,7 @@ bool SQLiteResult::gotoNext(QSqlCachedResult::ValueCache& inRow, int inIndex) {
 	Doc.
 */
 
-bool SQLiteResult::fetchNext(void) {
+bool ASQLiteResult::fetchNext(void) {
 
 	if (isForwardOnly()) fSqliteHardeningSecureWipe(cache());
 	return QSqlCachedResult::fetchNext();
@@ -1093,7 +1093,7 @@ bool SQLiteResult::fetchNext(void) {
 	Doc.
 */
 
-int SQLiteResult::size(void) {
+int ASQLiteResult::size(void) {
 
 	return -1;
 }
@@ -1106,9 +1106,9 @@ int SQLiteResult::size(void) {
 	Doc.
 */
 
-int SQLiteResult::numRowsAffected(void) {
+int ASQLiteResult::numRowsAffected(void) {
 
-	Q_D(const SQLiteResult);
+	Q_D(const ASQLiteResult);
 
 	return sqlite3_changes(d->drv_d_func()->pAccess);
 }
@@ -1121,9 +1121,9 @@ int SQLiteResult::numRowsAffected(void) {
 	Doc.
 */
 
-QVariant SQLiteResult::lastInsertId() const {
+QVariant ASQLiteResult::lastInsertId() const {
 
-	Q_D(const SQLiteResult);
+	Q_D(const ASQLiteResult);
 
 	if (isActive()) {
 		qint64 oID = sqlite3_last_insert_rowid(d->drv_d_func()->pAccess);
@@ -1141,9 +1141,9 @@ QVariant SQLiteResult::lastInsertId() const {
 	Doc.
 */
 
-QSqlRecord SQLiteResult::record() const {
+QSqlRecord ASQLiteResult::record() const {
 
-	Q_D(const SQLiteResult);
+	Q_D(const ASQLiteResult);
 
 	if (!isActive() || !isSelect()) return QSqlRecord();
 	return d->pSqlRecord;
@@ -1157,9 +1157,9 @@ QSqlRecord SQLiteResult::record() const {
 	Doc.
 */
 
-void SQLiteResult::detachFromResultSet(void) {
+void ASQLiteResult::detachFromResultSet(void) {
 
-	Q_D(SQLiteResult);
+	Q_D(ASQLiteResult);
 
 	if (d->pStatement) sqlite3_reset(d->pStatement);
 }
@@ -1172,9 +1172,9 @@ void SQLiteResult::detachFromResultSet(void) {
 	Doc.
 */
 
-QVariant SQLiteResult::handle() const {
+QVariant ASQLiteResult::handle() const {
 
-	Q_D(const SQLiteResult);
+	Q_D(const ASQLiteResult);
 
 	return QVariant::fromValue(d->pStatement);
 }
@@ -1187,7 +1187,7 @@ QVariant SQLiteResult::handle() const {
 	Doc.
 */
 
-SQLiteCipherDriver::SQLiteCipherDriver(QObject* parent) : QSqlDriver(*new SQLiteCipherDriverPrivate, parent) {
+ASQLiteCipherDriver::ASQLiteCipherDriver(QObject* parent) : QSqlDriver(*new ASQLiteCipherDriverPrivate, parent) {
 
 	// Protected memory is installed from main() (see mInstallSecureMemory()); installing it
 	// here could shut SQLite down under a connection opened elsewhere. open() fails closed.
@@ -1201,9 +1201,9 @@ SQLiteCipherDriver::SQLiteCipherDriver(QObject* parent) : QSqlDriver(*new SQLite
 	Doc.
 */
 
-SQLiteCipherDriver::SQLiteCipherDriver(sqlite3* connection, QObject* parent) : QSqlDriver(*new SQLiteCipherDriverPrivate,parent) {
+ASQLiteCipherDriver::ASQLiteCipherDriver(sqlite3* connection, QObject* parent) : QSqlDriver(*new ASQLiteCipherDriverPrivate,parent) {
 
-	Q_D(SQLiteCipherDriver);
+	Q_D(ASQLiteCipherDriver);
 
 	// A handle created while SQLite was not using protected memory lives on the ordinary
 	// heap, so it is not adopted: ownership stays with the caller and the driver is unusable.
@@ -1236,7 +1236,7 @@ SQLiteCipherDriver::SQLiteCipherDriver(sqlite3* connection, QObject* parent) : Q
 	touches SQLite and exit if it returns false.
 */
 
-bool SQLiteCipherDriver::mInstallSecureMemory(void) {
+bool ASQLiteCipherDriver::mInstallSecureMemory(void) {
 
 	return fSqliteHardeningInstallSecureMemory();
 }
@@ -1249,7 +1249,7 @@ bool SQLiteCipherDriver::mInstallSecureMemory(void) {
 	Returns true once mInstallSecureMemory() has succeeded.
 */
 
-bool SQLiteCipherDriver::mIsSecureMemoryInstalled(void) {
+bool ASQLiteCipherDriver::mIsSecureMemoryInstalled(void) {
 
 	return fSqliteHardeningSecureMemoryInstalled();
 }
@@ -1262,9 +1262,9 @@ bool SQLiteCipherDriver::mIsSecureMemoryInstalled(void) {
 	Doc.
 */
 
-SQLiteCipherDriver::~SQLiteCipherDriver(void) {
+ASQLiteCipherDriver::~ASQLiteCipherDriver(void) {
 
-	SQLiteCipherDriver::close();
+	ASQLiteCipherDriver::close();
 }
 
 
@@ -1275,7 +1275,7 @@ SQLiteCipherDriver::~SQLiteCipherDriver(void) {
 	Doc.
 */
 
-bool SQLiteCipherDriver::hasFeature(DriverFeature inFeature) const {
+bool ASQLiteCipherDriver::hasFeature(DriverFeature inFeature) const {
 
 	switch (inFeature) {
 		case BLOB:
@@ -1309,7 +1309,7 @@ bool SQLiteCipherDriver::hasFeature(DriverFeature inFeature) const {
 	Doc.
 */
 
-bool SQLiteCipherDriver::open(
+bool ASQLiteCipherDriver::open(
 	const QString& inDB,
 	const QString&,
 	const QString& inPassword,
@@ -1318,7 +1318,7 @@ bool SQLiteCipherDriver::open(
 	const QString& inOptions
 ) {
 
-	Q_D(SQLiteCipherDriver);
+	Q_D(ASQLiteCipherDriver);
 
 	if (isOpen()) close();
 
@@ -1860,9 +1860,9 @@ bool SQLiteCipherDriver::open(
 	Doc.
 */
 
-void SQLiteCipherDriver::close(void) {
+void ASQLiteCipherDriver::close(void) {
 
-	Q_D(SQLiteCipherDriver);
+	Q_D(ASQLiteCipherDriver);
 
 	if (isOpen()) {
 
@@ -1899,9 +1899,9 @@ void SQLiteCipherDriver::close(void) {
 	Doc.
 */
 
-QSqlResult* SQLiteCipherDriver::createResult(void) const {
+QSqlResult* ASQLiteCipherDriver::createResult(void) const {
 
-	return new SQLiteResult(this);
+	return new ASQLiteResult(this);
 }
 
 
@@ -1912,7 +1912,7 @@ QSqlResult* SQLiteCipherDriver::createResult(void) const {
 	Doc.
 */
 
-bool SQLiteCipherDriver::beginTransaction(void) {
+bool ASQLiteCipherDriver::beginTransaction(void) {
 
 	if (!isOpen() || isOpenError()) return false;
 
@@ -1939,7 +1939,7 @@ bool SQLiteCipherDriver::beginTransaction(void) {
 	Doc.
 */
 
-bool SQLiteCipherDriver::commitTransaction(void) {
+bool ASQLiteCipherDriver::commitTransaction(void) {
 
 	if (!isOpen() || isOpenError()) return false;
 
@@ -1960,7 +1960,7 @@ bool SQLiteCipherDriver::commitTransaction(void) {
 	Doc.
 */
 
-bool SQLiteCipherDriver::rollbackTransaction(void) {
+bool ASQLiteCipherDriver::rollbackTransaction(void) {
 
 	if (!isOpen() || isOpenError()) return false;
 
@@ -1987,7 +1987,7 @@ bool SQLiteCipherDriver::rollbackTransaction(void) {
 	Doc.
 */
 
-QStringList SQLiteCipherDriver::tables(QSql::TableType inType) const {
+QStringList ASQLiteCipherDriver::tables(QSql::TableType inType) const {
 
 	QStringList oResult;
 	if (!isOpen()) return oResult;
@@ -2023,7 +2023,7 @@ QStringList SQLiteCipherDriver::tables(QSql::TableType inType) const {
 	Doc.
 */
 
-QSqlIndex SQLiteCipherDriver::primaryIndex(const QString& inTableName) const {
+QSqlIndex ASQLiteCipherDriver::primaryIndex(const QString& inTableName) const {
 
 	if (!isOpen()) return QSqlIndex();
 
@@ -2046,7 +2046,7 @@ QSqlIndex SQLiteCipherDriver::primaryIndex(const QString& inTableName) const {
 	Doc.
 */
 
-QSqlRecord SQLiteCipherDriver::record(const QString& inTableName) const {
+QSqlRecord ASQLiteCipherDriver::record(const QString& inTableName) const {
 
 	if (!isOpen()) return QSqlRecord();
 
@@ -2069,9 +2069,9 @@ QSqlRecord SQLiteCipherDriver::record(const QString& inTableName) const {
 	Doc.
 */
 
-QVariant SQLiteCipherDriver::handle(void) const {
+QVariant ASQLiteCipherDriver::handle(void) const {
 
-	Q_D(const SQLiteCipherDriver);
+	Q_D(const ASQLiteCipherDriver);
 
 	return QVariant::fromValue(d->pAccess);
 }
@@ -2084,7 +2084,7 @@ QVariant SQLiteCipherDriver::handle(void) const {
 	Doc.
 */
 
-QString SQLiteCipherDriver::escapeIdentifier(const QString& inIdentifier, IdentifierType inType) const {
+QString ASQLiteCipherDriver::escapeIdentifier(const QString& inIdentifier, IdentifierType inType) const {
 
 	Q_UNUSED(inType);
 
@@ -2099,9 +2099,9 @@ QString SQLiteCipherDriver::escapeIdentifier(const QString& inIdentifier, Identi
 	Doc.
 */
 
-bool SQLiteCipherDriver::subscribeToNotification(const QString& inName) {
+bool ASQLiteCipherDriver::subscribeToNotification(const QString& inName) {
 
-	Q_D(SQLiteCipherDriver);
+	Q_D(ASQLiteCipherDriver);
 	if (!isOpen()) {
 		qWarning("Database not open.");
 		return false;
@@ -2128,9 +2128,9 @@ bool SQLiteCipherDriver::subscribeToNotification(const QString& inName) {
 	Doc.
 */
 
-bool SQLiteCipherDriver::unsubscribeFromNotification(const QString& inName) {
+bool ASQLiteCipherDriver::unsubscribeFromNotification(const QString& inName) {
 
-	Q_D(SQLiteCipherDriver);
+	Q_D(ASQLiteCipherDriver);
 	if (!isOpen()) {
 		qWarning("Database not open.");
 		return false;
@@ -2156,9 +2156,9 @@ bool SQLiteCipherDriver::unsubscribeFromNotification(const QString& inName) {
 	Doc.
 */
 
-QStringList SQLiteCipherDriver::subscribedToNotifications(void) const {
+QStringList ASQLiteCipherDriver::subscribedToNotifications(void) const {
 
-	Q_D(const SQLiteCipherDriver);
+	Q_D(const ASQLiteCipherDriver);
 
 	return d->pNotificationID;
 }
@@ -2171,9 +2171,9 @@ QStringList SQLiteCipherDriver::subscribedToNotifications(void) const {
 	Doc.
 */
 
-void SQLiteCipherDriver::handleNotification(const QString& inTableName, qint64 inRowID) {
+void ASQLiteCipherDriver::handleNotification(const QString& inTableName, qint64 inRowID) {
 
-	Q_D(const SQLiteCipherDriver);
+	Q_D(const ASQLiteCipherDriver);
 
 	if (d->pNotificationID.contains(inTableName)) {
 		emit notification(inTableName,QSqlDriver::UnknownSource,QVariant(inRowID));

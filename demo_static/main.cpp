@@ -33,7 +33,7 @@ int main(int argc, char *argv[]) {
     // Move all of SQLite's memory into protected regions. Must run before
     // anything in the process touches SQLite; the driver refuses to open
     // connections until it has succeeded.
-    if (!SQLiteCipherDriver::mInstallSecureMemory()) {
+    if (!ASQLiteCipherDriver::mInstallSecureMemory()) {
         qCritical() << "Unable to install protected memory for SQLite.";
         return 1;
 	} else {

@@ -1,17 +1,18 @@
-ASQLITECIPHER plugin for Qt 6+ mobile iOS or Android applications
+ASQLITECIPHER plugin for Qt 6+ mobile iOS, Android and MacOS applications
 ====================
 
-This is deeply redeveloped fork of https://github.com/devbean/qtciphersqliteplugin. The decision to redevelop original plugin made because of repository contain last commit 5 years ago and has no support of iOS and Android at time of writing this notice.
+This is deeply redeveloped fork of https://github.com/devbean/qtciphersqliteplugin. The decision to redevelop original plugin made because of repository contain last commit 5 years ago and has no support of iOS and Android devices at time of writing this notice.
 
-ASQLITECIPHER plugin tested with Qt 6.12 framework for using it on iOS, Android and MacOS
-Under the hood of this plugin Sqlite3MC v3.54.1 library.https://github.com/utelle/SQLite3MultipleCiphers. 
+ASQLITECIPHER plugin tested with Qt 6.12.1 framework for using it on iOS, Android and MacOS. It could be used on Windows and Linux too within some platform related adjustments of memory hardening. Feel free to adjust it by your own and run test application added to this plugin.
+
+Under the hood of this plugin Sqlite3MC 2.7.0 library.https://github.com/utelle/SQLite3MultipleCiphers. 
 Sqlite3MC library under the MIT license.
 
 ## Security Architecture & Memory Hardening
 
 `ASQLITECIPHER` routes **100% of SQLite's internal allocations** through a dedicated, hardened slab allocator (`ASqliteCipherSecureMemory`):
 
-* **Fail-Closed Initialization:** `SQLiteCipherDriver` refuses to open any database connection or wrap a raw `sqlite3*` handle until `SQLiteCipherDriver::mInstallSecureMemory()` has succeeded, guaranteeing SQLite never silently falls back to the unprotected system heap.
+* **Fail-Closed Initialization:** `ASQLiteCipherDriver` refuses to open any database connection or wrap a raw `sqlite3*` handle until `ASQLiteCipherDriver::mInstallSecureMemory()` has succeeded, guaranteeing SQLite never silently falls back to the unprotected system heap.
 * **Anti-Swap (`mlock`):** Automatically raises `RLIMIT_MEMLOCK` to its hard ceiling and locks active database slabs into physical RAM so sensitive pages are not written to swap. *(On platforms with tight per-process limits such as Android's 64 KiB cap, excess slabs degrade gracefully while keeping all other protections active.)*
 * **Anti-Dump (`MADV_DONTDUMP` / `RLIMIT_CORE`):** Excludes all protected SQLite memory regions from OS crash dumps and core files (`DumpableBytes == 0`).
 * **Anti-Fork (`MADV_WIPEONFORK` / `VM_INHERIT_NONE`):** Ensures forked child processes cannot inherit readable copies of key material or cached database pages.
@@ -31,7 +32,7 @@ Add the `sqlitecipher` subdirectory with static plugin linkage enabled and link 
 ```cmake
 # Configure the plugin as a static library/plugin
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
-add_subdirectory(sqlitecipher)
+add_subdirectory(asqlitecipher)
 
 target_link_libraries(YourApp PRIVATE
     Qt6::Core
@@ -44,7 +45,7 @@ target_link_libraries(YourApp PRIVATE
 
 ### 2. Application Startup (`main.cpp`)
 
-Call `SQLiteCipherDriver::mInstallSecureMemory()` **at the very start of `main()`**—before `QCoreApplication` / `QGuiApplication` or any `QSqlDatabase` call initializes SQLite:
+Call `ASQLiteCipherDriver::mInstallSecureMemory()` **at the very start of `main()`**—before `QCoreApplication` / `QGuiApplication` or any `QSqlDatabase` call initializes SQLite:
 
 ```cpp
 #include <QGuiApplication>
@@ -61,7 +62,7 @@ Q_IMPORT_PLUGIN(ASqliteCipherDriverPlugin)
 int main(int argc, char* argv[]) {
 
     // 1. Install SQLite protected memory BEFORE Qt or SQLite initializes
-    if (!SQLiteCipherDriver::mInstallSecureMemory()) {
+    if (!ASQLiteCipherDriver::mInstallSecureMemory()) {
         qFatal("Unable to install protected memory for SQLite.");
         return -1;
     }

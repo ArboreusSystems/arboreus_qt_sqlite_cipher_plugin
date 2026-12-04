@@ -65,7 +65,7 @@ ASqliteCipherDriverPlugin::ASqliteCipherDriverPlugin(void) : QSqlDriverPlugin() 
 QSqlDriver* ASqliteCipherDriverPlugin::create(const QString& inName) {
 
 	if (inName == QLatin1String(gDriverName)) {
-		SQLiteCipherDriver* oDriver = new SQLiteCipherDriver();
+		ASQLiteCipherDriver* oDriver = new ASQLiteCipherDriver();
 		return oDriver;
     }
 

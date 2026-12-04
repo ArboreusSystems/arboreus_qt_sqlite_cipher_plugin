@@ -37,8 +37,8 @@
 **
 ****************************************************************************/
 
-#ifndef ASQLITECIHPERDRIVER_H
-#define ASQLITECIHPERDRIVER_H
+#ifndef ASQLITECIPHERDRIVER_H
+#define ASQLITECIPHERDRIVER_H
 
 // Precompiled includes
 
@@ -61,22 +61,22 @@ struct sqlite3;
 
 // Classes
 class QSqlResult;
-class SQLiteCipherDriverPrivate;
+class ASQLiteCipherDriverPrivate;
 
 QT_BEGIN_NAMESPACE
 
 // Class definition
-class Q_EXPORT_SQLDRIVER_SQLITE SQLiteCipherDriver : public QSqlDriver {
+class Q_EXPORT_SQLDRIVER_SQLITE ASQLiteCipherDriver : public QSqlDriver {
 
-	Q_DECLARE_PRIVATE(SQLiteCipherDriver)
+	Q_DECLARE_PRIVATE(ASQLiteCipherDriver)
 	Q_OBJECT
-	friend class SQLiteResultPrivate;
+	friend class ASQLiteResultPrivate;
 
 	public:
 
-		explicit SQLiteCipherDriver(QObject* parent = nullptr);
-		explicit SQLiteCipherDriver(sqlite3* connection, QObject* parent = nullptr);
-		~SQLiteCipherDriver(void);
+		explicit ASQLiteCipherDriver(QObject* parent = nullptr);
+		explicit ASQLiteCipherDriver(sqlite3* connection, QObject* parent = nullptr);
+		~ASQLiteCipherDriver(void);
 
 		// Moves all of SQLite's memory into protected regions. Call it once at application
 		// startup (in main(), next to the protected heap initialisation), before anything in
@@ -114,4 +114,4 @@ class Q_EXPORT_SQLDRIVER_SQLITE SQLiteCipherDriver : public QSqlDriver {
 
 QT_END_NAMESPACE
 
-#endif // ASQLITECIHPERDRIVER_H
+#endif // ASQLITECIPHERDRIVER_H
