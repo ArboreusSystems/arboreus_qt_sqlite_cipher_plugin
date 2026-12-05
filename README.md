@@ -8,6 +8,12 @@ ASQLITECIPHER plugin tested with Qt 6.12.1 framework for using it on iOS, Androi
 Under the hood of this plugin Sqlite3MC 2.7.0 library https://github.com/utelle/SQLite3MultipleCiphers. 
 Sqlite3MC library under the MIT license.
 
+## Resources
+
+* [https://arboreus.systems](https://arboreus.systems)
+* [https://www.linkedin.com/company/arboreus-systems](https://www.linkedin.com/company/arboreus-systems)
+* [https://t.me/ArboreusSystems](https://t.me/ArboreusSystems)
+
 ## Security Architecture & Memory Hardening
 
 `ASQLITECIPHER` routes **100% of SQLite's internal allocations** through a dedicated, hardened slab allocator (`ASqliteCipherSecureMemory`):
@@ -99,3 +105,7 @@ qDebug() << "Locked (KiB):" << (stats.LockedBytes / 1024)
          << "Unlocked (KiB):" << (stats.UnlockedBytes / 1024)
          << "Dumpable (KiB):" << (stats.DumpableBytes / 1024);
 ```
+
+## Author
+
+* **Arboreus Systems** – [arboreus.systems](https://arboreus.systems)
