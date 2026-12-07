@@ -8,11 +8,9 @@ ASQLITECIPHER plugin tested with Qt 6.12.1 framework for using it on iOS, Androi
 Under the hood of this plugin Sqlite3MC 2.7.0 library https://github.com/utelle/SQLite3MultipleCiphers. 
 Sqlite3MC library under the MIT license.
 
-## Resources
+Support developing, mainating and testing ASQLiteCipher plugin via [![Tribute](https://shields.io)](https://web.tribute.tg/d/VSb) or via [![Telegram](https://shields.io)](https://t.me/tribute/app?startapp=dVSb) or just give the star to this repository.
 
-* [https://arboreus.systems](https://arboreus.systems)
-* [https://www.linkedin.com/company/arboreus-systems](https://www.linkedin.com/company/arboreus-systems)
-* [https://t.me/ArboreusSystems](https://t.me/ArboreusSystems)
+Arboreus on [![YouTube](https://shields.io)](https://www.youtube.com/@ArboreusSystems) / [![Telegram](https://shields.io)](https://t.me/ArboreusSystems).
 
 ## Security Architecture & Memory Hardening
 
