@@ -31,7 +31,7 @@ Linking the plugin statically eliminates external `.so`/`.dylib` deployment, avo
 
 ### 1. CMake Configuration
 
-Add the `sqlitecipher` subdirectory with static plugin linkage enabled and link the target to your application:
+Add the `asqlitecipher` subdirectory with static plugin linkage enabled and link the target to your application:
 
 ```cmake
 # Configure the plugin as a static library/plugin
@@ -45,7 +45,7 @@ target_link_libraries(YourApp PRIVATE
 )
 ```
 
-*(Note: Do not compile the `sqlitecipher/*.cpp` source files a second time inside your application target.)*
+*(Note: Do not compile the `asqlitecipher/*.cpp` source files a second time inside your application target.)*
 
 ### 2. Application Startup (`main.cpp`)
 
