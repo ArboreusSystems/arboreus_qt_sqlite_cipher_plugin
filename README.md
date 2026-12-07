@@ -1,14 +1,14 @@
 ASQLITECIPHER plugin for Qt 6+ mobile iOS, Android and MacOS applications
 ====================
 
-This is deeply redeveloped fork of https://github.com/devbean/qtciphersqliteplugin. The decision to redevelop original plugin made because of repository contain last commit 5 years ago and has no support of iOS and Android devices at time of writing this notice.
+This is a deeply redeveloped fork of https://github.com/devbean/qtciphersqliteplugin, created because the original repository has not been updated in 5 years and lacks iOS and Android support.
 
 ASQLITECIPHER plugin tested with Qt 6.12.1 framework for using it on iOS, Android and MacOS. It could be used on Windows and Linux too within some platform related adjustments of memory hardening. Feel free to adjust it by your own and run test application added to this plugin.
 
 Under the hood of this plugin Sqlite3MC 2.7.0 library https://github.com/utelle/SQLite3MultipleCiphers. 
 Sqlite3MC library under the MIT license.
 
-Support developing, mainating and testing ASQLiteCipher plugin via [![Tribute](https://shields.io)](https://web.tribute.tg/d/VSb) or via [![Telegram](https://shields.io)](https://t.me/tribute/app?startapp=dVSb) or just by giving the star to this repository.
+Support developing, maintaining and testing ASQLiteCipher plugin via [![Tribute](https://shields.io)](https://web.tribute.tg/d/VSb) or via [![Telegram](https://shields.io)](https://t.me/tribute/app?startapp=dVSb) or just by giving the star to this repository.
 
 Arboreus on [![YouTube](https://shields.io)](https://www.youtube.com/@ArboreusSystems) / [![Telegram](https://shields.io)](https://t.me/ArboreusSystems).
 
