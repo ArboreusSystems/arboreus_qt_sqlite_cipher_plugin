@@ -1,16 +1,21 @@
-ASQLITECIPHER plugin for Qt 6+ mobile iOS, Android and MacOS applications
+[![YouTube](https://img.shields.io/badge/YouTube-@ArboreusSystems-FF0000?style=flat&logo=youtube&logoColor=white)](https://www.youtube.com/@ArboreusSystems) [![Telegram](https://img.shields.io/badge/Telegram-@ArboreusSystems-26A5E4?style=flat&logo=telegram&logoColor=white)](https://t.me/ArboreusSystems)
+====================
+# ASQLITECIPHER plugin for Qt 6+ mobile iOS, Android and MacOS applications
 ====================
 
 This is a deeply redeveloped fork of https://github.com/devbean/qtciphersqliteplugin, created because the original repository has not been updated in 5 years and lacks iOS and Android support.
 
 ASQLITECIPHER plugin tested with Qt 6.12.1 framework for using it on iOS, Android and MacOS. It could be used on Windows and Linux too within some platform related adjustments of memory hardening. Feel free to adjust it by your own and run test application added to this plugin.
 
-Under the hood of this plugin Sqlite3MC 2.7.0 library https://github.com/utelle/SQLite3MultipleCiphers. 
+Under the hood of this plugin Sqlite3MC 2.8.0 library https://github.com/utelle/SQLite3MultipleCiphers. 
 Sqlite3MC library under the MIT license.
 
-Support developing, maintaining and testing ASQLiteCipher plugin via [![Tribute](https://shields.io)](https://web.tribute.tg/d/VSb) or via [![Telegram](https://shields.io)](https://t.me/tribute/app?startapp=dVSb) or just by giving the star to this repository.
+## Support developing 
 
-Arboreus on [![YouTube](https://shields.io)](https://www.youtube.com/@ArboreusSystems) / [![Telegram](https://shields.io)](https://t.me/ArboreusSystems).
+If you like this plugin, you could be supporting it:
+* via [![Tribute](https://img.shields.io/badge/Tribute-Donate-2CA5E0?style=flat)](https://web.tribute.tg/d/VSb)
+* via [![Telegram](https://img.shields.io/badge/Telegram-Donate-26A5E4?style=flat&logo=telegram&logoColor=white)](https://t.me/tribute/app?startapp=dVSb)
+* just by giving the star to this repository
 
 ## Security Architecture & Memory Hardening
 
