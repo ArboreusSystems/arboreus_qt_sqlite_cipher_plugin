@@ -112,3 +112,4 @@ qDebug() << "Locked (KiB):" << (stats.LockedBytes / 1024)
 ## Author
 
 * **Arboreus Systems** – [arboreus.systems](https://arboreus.systems)
+* **Alexandr Kirilov** – [alexandr.kirilov.center](https://alexandr.kirilov.center/)
